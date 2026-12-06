@@ -52,7 +52,7 @@ shell, switch GPUs, move files, and supervise multi-hour jobs until they finish.
 
 ### Prerequisites
 
-- Linux, Python 3.10+ (for the local bridge)
+- Linux, Python 3.10+ (for the local bridge), and `git` (to install colab-mcp)
 - A Chromium-based browser (`brave-browser` / `google-chrome` / `chromium`)
 - A Google account signed into Colab (one-time, in a normal browser profile —
   see [Setup](#setup))
@@ -192,15 +192,23 @@ ctl.py  ──json/line──▶  $COLABCTL_RUNTIME_DIR/colab.sock
 
 ## Setup
 
-1. **Sign into Colab** once in a normal (headed) browser so Google auth is
-   valid for the account you'll use.
+1. **Sign in once, in the profile the tool uses.** The headless browser has its
+   own profile (`./brave-headless/`, gitignored), so signing in elsewhere does
+   not transfer. Start your browser headed against that profile, sign into
+   Colab, then close it:
+
+   ```sh
+   brave-browser --user-data-dir="$PWD/brave-headless" \
+     https://colab.research.google.com
+   ```
+
+   (Use your own binary; `COLABCTL_BROWSER` selects it for the headless run too.)
 2. **Let it find your browser, or point it at one.** `paths.py` auto-detects
    Brave/Chrome/Chromium (known locations, then `PATH`). If yours is somewhere
-   unusual, set `COLABCTL_BROWSER=/path/to/browser`. The headless profile lives
-   in `./brave-headless/` (gitignored) and holds cookies/permissions.
+   unusual, set `COLABCTL_BROWSER=/path/to/browser`.
 3. **First connection:** the Colab MCP consent dialog is auto-clicked by
-   `headless.py`. If Google demands re-authentication, complete it once in a
-   headed browser for the same profile; the tool never automates Google login.
+   `headless.py`. If Google later demands re-authentication, repeat step 1; the
+   tool never automates Google login.
 
 ### Configuration
 
