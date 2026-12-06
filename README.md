@@ -4,6 +4,12 @@
 
 **Headless, scriptable control of a live Google Colab VM.**<br/>
 No browser. No clicks. A real GPU, from your terminal — and from your AI agents.
+<p>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB.svg">
+  <img alt="Built on colab-mcp" src="https://img.shields.io/badge/built%20on-colab--mcp-FF6F00.svg">
+  <img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg">
+</p>
 
 [Quick start](#quick-start) · [Commands](#commands) · [Long jobs](#long-jobs-that-dont-die) · [Agent integration](#agent-integration) · [How it works](#how-it-works)
 
