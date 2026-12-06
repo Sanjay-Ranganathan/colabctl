@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo.svg" alt="colabctl logo" width="96" height="96">
+
 # colabctl
 
 **Headless, scriptable control of a live Google Colab VM.**<br/>
