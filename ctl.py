@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Full control surface for the connected Colab session.
 
-Talks to bridge.py over /tmp/opencode/colab.sock.
+Talks to bridge.py over the local colabctl Unix socket
+(``$COLABCTL_RUNTIME_DIR/colab.sock``, default ``<tmp>/colabctl``).
 
 Examples:
   ctl.py status
@@ -25,8 +26,9 @@ import sys
 import time
 from pathlib import Path
 
+from paths import COLAB_SOCK as SOCK
+
 HERE = Path(__file__).resolve().parent
-SOCK = "/tmp/opencode/colab.sock"
 LOG = HERE / "bridge.log"
 JOBS_ROOT = "/content/.colab_jobs"
 
@@ -227,23 +229,41 @@ async def cmd_runtime(a):
         await get_cells()
     except Exception:
         print(json.dumps(await rpc({"op": "reconnect", "timeout": 300}, timeout=360)))
+    wanted = a.accelerator.strip()
+    want_cpu = wanted.lower().startswith("cpu")
+    token = wanted.split()[0].lower()
     last = None
     info = None
-    for _ in range(4):
+    matched = False
+    for _ in range(15):
         try:
             outputs, _ = await exec_code(RUNTIME_PROBE, timeout=180)
             out, err, _errors = parse_outputs(outputs)
             line = (out.strip().splitlines() or [""])[-1]
             info = json.loads(line) if line else None
             if info:
-                break
-            last = RuntimeError(err.strip() or "probe produced no output")
+                have = (info.get("gpu_name") or "").lower()
+                matched = (not info.get("cuda")) if want_cpu else (
+                    bool(info.get("cuda")) and token in have
+                )
+                if matched:
+                    break
+                last = RuntimeError(
+                    f"still on {info.get('gpu_name') or 'CPU'} after the change"
+                )
+            else:
+                last = RuntimeError(err.strip() or "probe produced no output")
         except Exception as e:
             last = e
-        await asyncio.sleep(15)
-    if not info:
-        raise RuntimeError(f"runtime did not answer after the change: {last}")
-    print(json.dumps(info, indent=2))
+        await asyncio.sleep(12)
+    print(json.dumps(info, indent=2) if info else json.dumps({"error": str(last)}))
+    if not matched:
+        raise RuntimeError(
+            f"runtime did not settle on {wanted} after the change ({last}).\n"
+            "The setting may be saved, but Colab did not provision the hardware. "
+            "This is usually GPU quota/eligibility or a transient assignment "
+            "failure; check the Colab Runtime menu or retry later."
+        )
 
 
 async def cmd_tools(_):
@@ -837,7 +857,13 @@ def build_parser():
 
 def main():
     args = build_parser().parse_args()
-    asyncio.run(args.fn(args))
+    try:
+        asyncio.run(args.fn(args))
+    except KeyboardInterrupt:
+        raise SystemExit(130)
+    except RuntimeError as e:
+        print(f"error: {e}", file=sys.stderr)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

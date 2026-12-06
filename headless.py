@@ -23,13 +23,13 @@ import time
 import urllib.request
 from pathlib import Path
 
+from paths import BROWSER_SOCK as SOCK, find_browser
+
 HERE = Path(__file__).resolve().parent
-SOCK = "/tmp/opencode/colab-browser.sock"
 PIDFILE = HERE / "headless.pid"
 LOGFILE = HERE / "headless.log"
 PORT = 9333
 PROFILE = HERE / "brave-headless"
-BRAVE = "/opt/brave-origin-bin/brave"
 UA = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
@@ -89,7 +89,7 @@ def launch_browser():
         except OSError:
             pass
     args = [
-        BRAVE,
+        find_browser(),
         "--headless=new",
         f"--remote-debugging-port={PORT}",
         "--remote-allow-origins=*",

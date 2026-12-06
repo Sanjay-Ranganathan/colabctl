@@ -32,9 +32,10 @@ Run everything from any directory using the absolute wrapper path:
 ## 1. What is running
 
 - `bridge.py` keeps one `colab-mcp` stdio server alive and serves a Unix socket
-  at `/tmp/opencode/colab.sock` (one JSON object per line).
-- `headless.py` runs a persistent headless Brave Origin on
-  `127.0.0.1:9333` with the profile `.colab/brave-headless`; it hosts the
+  at `$COLABCTL_RUNTIME_DIR/colab.sock` (default `<tmp>/colabctl/colab.sock`; one JSON object per line).
+- `headless.py` runs a persistent headless Chromium-family browser on
+  `127.0.0.1:9333` with the profile `brave-headless/` (auto-detected browser or
+  `COLABCTL_BROWSER`); it hosts the
   Colab tab and accepts Colab's Connect dialog with a trusted CDP click.
 - `runtime.py` changes the accelerator by driving Colab's Runtime menu over
   CDP (still headless).
@@ -185,7 +186,7 @@ when the VM is not already on it.
     already executing keeps running on the VM. The next call waits for the
     proxy to free up.
 19. **Local plumbing**: the socket is user-only (0600). Do not delete
-    `/tmp/opencode/colab.sock`, kill port 9333, or run broad `pkill`
+    the bridge socket (`$COLABCTL_RUNTIME_DIR/colab.sock`), kill port 9333, or run broad `pkill`
     patterns. Use pid files (`bridge.pid`, `headless.pid`).
 20. **Secrets** placed in cells live in the VM and notebook; avoid them unless
     the user intends it.
@@ -283,7 +284,8 @@ Switch hardware and verify:
 
 ## 8. Raw socket / MCP API
 
-The bridge socket is `/tmp/opencode/colab.sock`. Send one JSON object per line;
+The bridge socket is `$COLABCTL_RUNTIME_DIR/colab.sock` (default
+`<tmp>/colabctl/colab.sock`). Send one JSON object per line;
 read one JSON reply.
 
 ```sh
@@ -332,7 +334,11 @@ Minimal Python client:
 ```python
 import asyncio, json
 
-SOCK = "/tmp/opencode/colab.sock"
+import os, tempfile
+SOCK = os.path.join(
+    os.environ.get("COLABCTL_RUNTIME_DIR", os.path.join(tempfile.gettempdir(), "colabctl")),
+    "colab.sock",
+)
 
 async def call(name, args=None, timeout=600):
     reader, writer = await asyncio.open_unix_connection(

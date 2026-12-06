@@ -1,4 +1,5 @@
 #!/bin/sh
-# Browser launcher used by colab-mcp (via $BROWSER).  Forwards the URL to the
-# headless Colab browser instead of opening a visible window.
-exec /home/sasher/Work/.colab/.venv/bin/python /home/sasher/Work/.colab/headless.py open "$1" >/dev/null 2>&1
+# Browser launcher used by colab-mcp (via $BROWSER). Forwards the URL to the
+# headless colabctl browser instead of opening a visible window.
+HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+exec "$HERE/.venv/bin/python" "$HERE/headless.py" open "$1" >/dev/null 2>&1

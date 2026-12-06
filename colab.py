@@ -12,7 +12,7 @@ import asyncio
 import json
 import sys
 
-SOCK = "/tmp/opencode/colab.sock"
+from paths import COLAB_SOCK as SOCK
 
 
 async def main():

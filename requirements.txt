@@ -1,3 +1,4 @@
-# Installs colab-mcp (and mcp dependency) from source.
+# Installs colab-mcp (and its mcp dependency) from source.
 colab-mcp @ git+https://github.com/googlecolab/colab-mcp
 mcp>=1.0.0
+websocket-client>=1.7

@@ -16,9 +16,9 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from headless import page_running
+from paths import COLAB_SOCK as SOCK
 
 HERE = Path(__file__).resolve().parent
-SOCK = "/tmp/opencode/colab.sock"
 CMD = str(HERE / ".venv" / "bin" / "python")
 CMD_ARGS = [str(HERE / "run_colab_mcp.py")]
 

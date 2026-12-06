@@ -139,7 +139,8 @@ Always wait for `JOB_EXIT` and report the code.
   contract (commands, limits, recovery, recipes). Point it at `./ctl` and it
   can run the VM.
 - **Programmatic:** the bridge speaks one-JSON-per-line over a Unix socket
-  (`/tmp/opencode/colab.sock`). See [Programmatic use](#programmatic-use).
+  (`$COLABCTL_RUNTIME_DIR/colab.sock`, default `<tmp>/colabctl/colab.sock`).
+  See [Programmatic use](#programmatic-use).
 
 ## Programmatic use
 
@@ -161,7 +162,7 @@ From Python, use `ctl.py` helpers (`rpc`, `call`, `exec_code`) or
 agent / shell
     │  ./ctl ...
     ▼
-ctl.py  ──json/line──▶  /tmp/opencode/colab.sock
+ctl.py  ──json/line──▶  $COLABCTL_RUNTIME_DIR/colab.sock
                             │
                         bridge.py  (keeps one session alive)
                             │ stdio (MCP)
@@ -191,13 +192,23 @@ ctl.py  ──json/line──▶  /tmp/opencode/colab.sock
 
 1. **Sign into Colab** once in a normal (headed) browser so Google auth is
    valid for the account you'll use.
-2. **Point the headless browser at the right binary/profile** if yours isn't
-   `brave-browser` on the default path — see `headless.py` (`BROWSER`, profile
-   dir). The profile lives in `./brave-headless/` (gitignored) and holds
-   cookies/permissions.
+2. **Let it find your browser, or point it at one.** `paths.py` auto-detects
+   Brave/Chrome/Chromium (known locations, then `PATH`). If yours is somewhere
+   unusual, set `COLABCTL_BROWSER=/path/to/browser`. The headless profile lives
+   in `./brave-headless/` (gitignored) and holds cookies/permissions.
 3. **First connection:** the Colab MCP consent dialog is auto-clicked by
    `headless.py`. If Google demands re-authentication, complete it once in a
    headed browser for the same profile; the tool never automates Google login.
+
+### Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `COLABCTL_BROWSER` | auto-detect | Chromium-family binary to drive |
+| `COLABCTL_RUNTIME_DIR` | `<tmp>/colabctl` | Where the Unix sockets live (mode `0700`) |
+
+The headless profile and logs stay in the repo directory (`brave-headless/`,
+`headless.log`, `bridge.log`), all gitignored.
 
 ## Limits & honest notes
 
@@ -209,7 +220,9 @@ ctl.py  ──json/line──▶  /tmp/opencode/colab.sock
 - **Images don't come back as images.** Save plots to `/content/*.png` and
   `download` them.
 - **Accelerators depend on your Colab quota.** `ensure-gpu`/`runtime` report
-  what you actually got.
+  what you actually got. If a GPU is refused, the UI accepts the choice but the
+  VM stays on CPU; `ctl` exits with a clear message rather than pretending it
+  worked.
 - **This automates a browser UI.** It's resilient to the dialog/tag drift we've
   seen, but a large Colab frontend change can require a selector update (that's
   what `headless.py`/`runtime.py` isolate).
@@ -223,10 +236,11 @@ ctl.py  ──json/line──▶  /tmp/opencode/colab.sock
 | Hangs / repeated drops | `./ctl reconnect --timeout 240`, then a small `exec` |
 | `watch` says reconnecting | Expected on a page reload; it resumes automatically |
 | `JOB_MISSING` | VM reset or wrong name; relaunch with `bg` |
+| `runtime did not settle on …` | GPU quota/eligibility or a transient assignment failure; the setting is saved but the VM stayed on CPU — retry later or check the Colab Runtime menu |
 | Connect dialog never completes | Google session expired — re-auth in a headed browser |
 
-Logs: `bridge.log`, `headless.log`. State: `brave-headless/` (profile). The
-socket is `/tmp/opencode/colab.sock` (0600).
+Logs: `bridge.log`, `headless.log`. State: `brave-headless/` (profile). Sockets
+live in `$COLABCTL_RUNTIME_DIR` (default `<tmp>/colabctl`, mode `0700`).
 
 ## Repo layout
 
@@ -236,6 +250,7 @@ bridge.py             persistent MCP bridge + watchdog
 headless.py           headless browser daemon + Connect click
 runtime.py            accelerator switching over CDP
 cdp.py                minimal CDP client
+paths.py              shared runtime paths + browser discovery
 run_colab_mcp.py      colab-mcp launcher (websocket patch)
 colab.py              tiny raw-socket client
 browser-open          routes MCP's browser-open into the daemon
