@@ -162,9 +162,12 @@ when the VM is not already on it.
 9. **The VM is ephemeral**: a runtime change/restart loses `/content`,
    installed packages, and running processes. Notebook cells themselves stay in
    the page.
-10. **Accelerators are quota-dependent** and `runtime` reboots the VM
-    (~30-90 s). If a GPU is unavailable you may end up on CPU; verify with
-    `info`.
+10. **Accelerator changes need a disconnected runtime**: Colab keeps the old
+    VM if the type is changed while connected, so `runtime` disconnects first,
+    applies the choice, reconnects, and verifies the hardware. Prefer
+    `ensure-gpu`, which is idempotent. A specific accelerator can still be
+    refused by an account limit (TPU limits are separate from GPU limits);
+    that refusal is reported immediately.
 11. **File transfer is chunked**: 1,000,000 bytes per chunk by default, each
     chunk a separate cell round-trip, base64-encoded (~1.33x overhead). MBs are
     fine; GBs are slow. Prefer Drive/GCS/`gdown` inside the VM for large data.

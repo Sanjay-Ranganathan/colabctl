@@ -229,10 +229,12 @@ The headless profile and logs stay in the repo directory (`brave-headless/`,
 - **No stdin / no GUI.** Cells are non-interactive and headless.
 - **Images don't come back as images.** Save plots to `/content/*.png` and
   `download` them.
-- **Accelerators depend on your Colab quota.** `ensure-gpu`/`runtime` report
-  what you actually got. If a GPU is refused, the UI accepts the choice but the
-  VM stays on CPU; `ctl` exits with a clear message rather than pretending it
-  worked.
+- **Accelerator changes need a disconnected runtime.** Colab keeps the old VM
+  if you change the type while connected, so `runtime` disconnects, applies the
+  choice, reconnects, and verifies the hardware with a real cell. `ensure-gpu`
+  does this for you and is safe to re-run. Account limits can still refuse a
+  specific accelerator (TPU limits are separate from GPU limits); Colab's
+  refusal is reported immediately instead of hanging on "Connecting".
 - **This automates a browser UI.** It's resilient to the dialog/tag drift we've
   seen, but a large Colab frontend change can require a selector update (that's
   what `headless.py`/`runtime.py` isolate).
@@ -246,7 +248,8 @@ The headless profile and logs stay in the repo directory (`brave-headless/`,
 | Hangs / repeated drops | `./ctl reconnect --timeout 240`, then a small `exec` |
 | `watch` says reconnecting | Expected on a page reload; it resumes automatically |
 | `JOB_MISSING` | VM reset or wrong name; relaunch with `bg` |
-| `runtime did not settle on …` | GPU quota/eligibility or a transient assignment failure; the setting is saved but the VM stayed on CPU — retry later or check the Colab Runtime menu |
+| `runtime did not settle on …` | The page and the VM disagree — re-run `ensure-gpu`; if it persists, `./ctl reconnect --timeout 240` |
+| `Colab refused the accelerator: …` | Account-level limit for that accelerator (TPU limits differ from GPU); pick another, e.g. `ensure-gpu "T4 GPU"` |
 | Connect dialog never completes | Google session expired — re-auth in a headed browser |
 
 Logs: `bridge.log`, `headless.log`. State: `brave-headless/` (profile). Sockets

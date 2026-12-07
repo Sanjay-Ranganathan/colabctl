@@ -206,7 +206,8 @@ try:
     info["torch"] = torch.__version__
     info["cuda"] = bool(torch.cuda.is_available())
     if info["cuda"]:
-        info["device"] = torch.cuda.get_device_name(0)
+        info["gpu_name"] = torch.cuda.get_device_name(0)
+        info["device"] = info["gpu_name"]
 except Exception as e:
     info["torch_error"] = type(e).__name__ + ": " + str(e)
 print(json.dumps(info))
@@ -218,19 +219,13 @@ async def cmd_runtime(a):
 
     # Make sure a notebook page (and a live proxy) exists first.
     await rpc({"op": "refresh"}, timeout=120)
-    print(
-        json.dumps(
-            await asyncio.to_thread(set_accelerator, a.accelerator), indent=2
-        )
-    )
-    await asyncio.sleep(a.wait)
-    # Changing the runtime can reload the tab, which wedges the proxy.
-    try:
-        await get_cells()
-    except Exception:
-        print(json.dumps(await rpc({"op": "reconnect", "timeout": 300}, timeout=360)))
+    result = await asyncio.to_thread(set_accelerator, a.accelerator)
+    print(json.dumps(result, indent=2))
+    await asyncio.sleep(min(a.wait, 5))
     wanted = a.accelerator.strip()
-    want_cpu = wanted.lower().startswith("cpu")
+    lower = wanted.lower()
+    want_cpu = lower.startswith("cpu")
+    want_tpu = "tpu" in lower
     token = wanted.split()[0].lower()
     last = None
     info = None
@@ -243,9 +238,15 @@ async def cmd_runtime(a):
             info = json.loads(line) if line else None
             if info:
                 have = (info.get("gpu_name") or "").lower()
-                matched = (not info.get("cuda")) if want_cpu else (
-                    bool(info.get("cuda")) and token in have
-                )
+                if want_cpu:
+                    matched = not info.get("cuda")
+                elif want_tpu:
+                    # TPU VMs have no CUDA device, and there is no portable
+                    # TPU probe; a connected runtime on the selected TPU type
+                    # is the strongest cheap confirmation.
+                    matched = bool(result.get("connected")) and not info.get("cuda")
+                else:
+                    matched = bool(info.get("cuda")) and token in have
                 if matched:
                     break
                 last = RuntimeError(
@@ -260,10 +261,11 @@ async def cmd_runtime(a):
     if not matched:
         raise RuntimeError(
             f"runtime did not settle on {wanted} after the change ({last}).\n"
-            "The setting may be saved, but Colab did not provision the hardware. "
-            "This is usually GPU quota/eligibility or a transient assignment "
-            "failure; check the Colab Runtime menu or retry later."
+            "The accelerator is set on the page, but a cell run still reports "
+            "the old hardware; check the Colab Runtime menu and retry."
         )
+    if want_tpu:
+        print("[runtime] TPU runtime connected (no CUDA probe to confirm the chip).")
 
 
 async def cmd_tools(_):
@@ -448,17 +450,22 @@ async def cmd_info(_):
 
 async def cmd_ensure_gpu(a):
     """Leave the VM on a GPU, switching accelerators only when needed."""
-    info = await read_info()
     wanted = (a.accelerator or "T4 GPU").strip()
     if wanted.lower().startswith("cpu"):
-        print(json.dumps(info, indent=2, default=str))
+        print(json.dumps(await read_info(), indent=2, default=str))
         return
-    token = wanted.split()[0].lower()
-    have = (info.get("gpu_name") or "").lower()
-    if info.get("cuda") and token in have:
-        print(json.dumps(info, indent=2, default=str))
-        return
-    print(f"[ensure-gpu] {info.get('gpu_name') or 'CPU'} -> {wanted}", file=sys.stderr)
+    try:
+        info = await read_info()
+        token = wanted.split()[0].lower()
+        if info.get("cuda") and token in (info.get("gpu_name") or "").lower():
+            print(json.dumps(info, indent=2, default=str))
+            return
+        current = info.get("gpu_name") or "CPU"
+    except Exception as e:
+        # The page cannot run cells (e.g. a refused accelerator is selected);
+        # switch anyway rather than failing before an attempt.
+        current = f"unavailable ({type(e).__name__})"
+    print(f"[ensure-gpu] {current} -> {wanted}", file=sys.stderr)
     await cmd_runtime(argparse.Namespace(accelerator=wanted, wait=a.wait))
 
 

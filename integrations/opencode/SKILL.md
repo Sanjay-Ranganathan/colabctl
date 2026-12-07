@@ -123,7 +123,8 @@ Accelerators: `CPU`, `T4 GPU`, `H100 GPU`, `G4 GPU`, `A100 GPU`, `L4 GPU`,
 | `Unknown tool: ...` | Server warming up; wait 10-20 s and retry |
 | `watch` poll failed / reconnecting | Expected after a page reload; it retries |
 | `JOB_MISSING` | VM reset; re-run `ctl bg` |
-| `runtime did not settle on …` | Colab declined the hardware (quota/eligibility); the setting may be saved but the VM stayed on CPU — retry later |
+| `runtime did not settle on …` | The page and the VM disagree; re-run `ensure-gpu`, then `ctl reconnect` if it persists |
+| `Colab refused the accelerator: …` | Account limit for that accelerator (TPU limits differ from GPU); use another, e.g. `ensure-gpu "T4 GPU"` |
 | Repeated hangs | `ctl reconnect --timeout 240`, then a small `exec` |
 | Connect dialog never completes | Google session issue; report to the user |
 
